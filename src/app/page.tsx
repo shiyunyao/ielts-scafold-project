@@ -101,6 +101,7 @@ export default function Home() {
   }
 
   async function generateStances() {
+    const requestedTopic = state.topic;
     setState((prev) => ({
       ...prev,
       analysis: null,
@@ -117,12 +118,14 @@ export default function Home() {
       polishResult: null,
       reviewResult: null,
     }));
-    const data = await run("analyze", () => postApi<AnalyzeResponse>("/api/ielts/analyze", { topic: state.topic }));
+    const data = await run("analyze", () => postApi<AnalyzeResponse>("/api/ielts/analyze", { topic: requestedTopic }));
     if (!data) return;
-    setState((prev) => ({ ...prev, analysis: data.analysis, stances: data.stances }));
+    setState((prev) => (prev.topic === requestedTopic ? { ...prev, analysis: data.analysis, stances: data.stances } : prev));
   }
 
   async function selectStance(stance: StanceCard) {
+    const requestedTopic = state.topic;
+    const requestedStanceId = stance.id;
     setState((prev) => ({
       ...prev,
       selectedStance: stance,
@@ -137,13 +140,21 @@ export default function Home() {
       polishResult: null,
       reviewResult: null,
     }));
-    const data = await run("arguments", () => postApi<ArgumentsResponse>("/api/ielts/arguments", { topic: state.topic, stance }));
+    const data = await run("arguments", () => postApi<ArgumentsResponse>("/api/ielts/arguments", { topic: requestedTopic, stance }));
     if (!data) return;
-    setState((prev) => ({ ...prev, arguments: data.arguments }));
+    setState((prev) => (
+      prev.topic === requestedTopic && prev.selectedStance?.id === requestedStanceId
+        ? { ...prev, arguments: data.arguments }
+        : prev
+    ));
   }
 
   async function selectArgument(argument: ArgumentCard) {
     if (!state.selectedStance) return;
+    const requestedTopic = state.topic;
+    const requestedStance = state.selectedStance;
+    const requestedStanceId = requestedStance.id;
+    const requestedArgumentId = argument.id;
     setState((prev) => ({
       ...prev,
       selectedArgument: argument,
@@ -156,9 +167,15 @@ export default function Home() {
       polishResult: null,
       reviewResult: null,
     }));
-    const data = await run("content", () => postApi<ContentResponse>("/api/ielts/content", { topic: state.topic, stance: state.selectedStance, argument }));
+    const data = await run("content", () => postApi<ContentResponse>("/api/ielts/content", { topic: requestedTopic, stance: requestedStance, argument }));
     if (!data) return;
-    setState((prev) => ({ ...prev, contentGroups: data.groups }));
+    setState((prev) => (
+      prev.topic === requestedTopic &&
+      prev.selectedStance?.id === requestedStanceId &&
+      prev.selectedArgument?.id === requestedArgumentId
+        ? { ...prev, contentGroups: data.groups }
+        : prev
+    ));
   }
 
   function pickExpression(item: ContentExpansionItem, level: ExpressionLevel) {
