@@ -19,6 +19,7 @@ export function TopicInputPanel({ topic, loading, onTopicChange, onGenerate }: T
       </div>
       <textarea
         className="topicTextarea"
+        aria-label="IELTS Writing Task 2 题目"
         value={topic}
         onChange={(event) => onTopicChange(event.target.value)}
         placeholder="例如：Some people think that governments should restrict the use of private cars in cities. To what extent do you agree or disagree?"

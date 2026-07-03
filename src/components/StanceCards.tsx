@@ -19,6 +19,7 @@ export function StanceCards({ stances, selectedId, loading, onSelect }: StanceCa
             key={stance.id}
             className={`choiceCard ${selectedId === stance.id ? "selected" : ""}`}
             type="button"
+            aria-pressed={selectedId === stance.id}
             disabled={loading}
             onClick={() => onSelect(stance)}
           >

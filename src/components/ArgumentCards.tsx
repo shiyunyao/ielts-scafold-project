@@ -19,6 +19,7 @@ export function ArgumentCards({ argumentsList, selectedId, loading, onSelect }: 
             key={argument.id}
             className={`choiceCard ${selectedId === argument.id ? "selected" : ""}`}
             type="button"
+            aria-pressed={selectedId === argument.id}
             disabled={loading}
             onClick={() => onSelect(argument)}
           >
