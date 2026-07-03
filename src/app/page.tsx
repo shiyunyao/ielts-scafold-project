@@ -33,13 +33,30 @@ interface ApiFailure { ok: false; error: { code: string; message: string } }
 type ApiResponse<T> = ApiSuccess<T> | ApiFailure;
 
 async function postApi<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const payload = (await response.json()) as ApiResponse<T>;
-  if (!payload.ok) throw new Error(payload.error.message);
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Unable to reach the practice service. Please try again.");
+  }
+
+  const rawBody = await response.text();
+  if (!rawBody.trim()) {
+    throw new Error(response.ok ? "The practice service returned an empty response. Please try again." : "The practice service is temporarily unavailable. Please try again.");
+  }
+
+  let payload: ApiResponse<T>;
+  try {
+    payload = JSON.parse(rawBody) as ApiResponse<T>;
+  } catch {
+    throw new Error(response.ok ? "The practice service returned an unexpected response. Please try again." : "The practice service is temporarily unavailable. Please try again.");
+  }
+
+  if (!payload.ok) throw new Error(payload.error?.message ?? "The practice service could not complete the request. Please try again.");
   return payload.data;
 }
 
@@ -64,13 +81,40 @@ export default function Home() {
   }
 
   async function generateStances() {
+    setState((prev) => ({
+      ...prev,
+      selectedStance: null,
+      arguments: [],
+      selectedArgument: null,
+      contentGroups: [],
+      selectedContentItems: [],
+      phrases: [],
+      selectedStructure: null,
+      sentenceSlots: [],
+      paragraphDraft: "",
+      polishResult: null,
+      reviewResult: null,
+    }));
     const data = await run("analyze", () => postApi<AnalyzeResponse>("/api/ielts/analyze", { topic: state.topic }));
     if (!data) return;
-    setState((prev) => ({ ...prev, analysis: data.analysis, stances: data.stances, selectedStance: null, arguments: [], selectedArgument: null, contentGroups: [] }));
+    setState((prev) => ({ ...prev, analysis: data.analysis, stances: data.stances }));
   }
 
   async function selectStance(stance: StanceCard) {
-    setState((prev) => ({ ...prev, selectedStance: stance, arguments: [], selectedArgument: null, contentGroups: [] }));
+    setState((prev) => ({
+      ...prev,
+      selectedStance: stance,
+      arguments: [],
+      selectedArgument: null,
+      contentGroups: [],
+      selectedContentItems: [],
+      phrases: [],
+      selectedStructure: null,
+      sentenceSlots: [],
+      paragraphDraft: "",
+      polishResult: null,
+      reviewResult: null,
+    }));
     const data = await run("arguments", () => postApi<ArgumentsResponse>("/api/ielts/arguments", { topic: state.topic, stance }));
     if (!data) return;
     setState((prev) => ({ ...prev, arguments: data.arguments }));
@@ -78,7 +122,18 @@ export default function Home() {
 
   async function selectArgument(argument: ArgumentCard) {
     if (!state.selectedStance) return;
-    setState((prev) => ({ ...prev, selectedArgument: argument, contentGroups: [] }));
+    setState((prev) => ({
+      ...prev,
+      selectedArgument: argument,
+      contentGroups: [],
+      selectedContentItems: [],
+      phrases: [],
+      selectedStructure: null,
+      sentenceSlots: [],
+      paragraphDraft: "",
+      polishResult: null,
+      reviewResult: null,
+    }));
     const data = await run("content", () => postApi<ContentResponse>("/api/ielts/content", { topic: state.topic, stance: state.selectedStance, argument }));
     if (!data) return;
     setState((prev) => ({ ...prev, contentGroups: data.groups }));
