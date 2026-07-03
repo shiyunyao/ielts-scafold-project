@@ -24,10 +24,10 @@ export function usePracticePersistence(initialState: PracticeState) {
   });
   const [hasHydrated] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-  const skipNextSaveRef = useRef(true);
-  const skipInternalUpdateSaveRef = useRef(false);
+  const hasPendingUserChangeRef = useRef(false);
 
   const setState = useCallback((updater: StateUpdater) => {
+    hasPendingUserChangeRef.current = true;
     setStateInternal((previous) =>
       typeof updater === "function" ? (updater as (previous: PracticeState) => PracticeState)(previous) : updater
     );
@@ -35,20 +35,13 @@ export function usePracticePersistence(initialState: PracticeState) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (skipNextSaveRef.current) {
-      skipNextSaveRef.current = false;
-      return;
-    }
-    if (skipInternalUpdateSaveRef.current) {
-      skipInternalUpdateSaveRef.current = false;
-      return;
-    }
+    if (!hasPendingUserChangeRef.current) return;
 
     setSaveStatus("saving");
     const timeout = window.setTimeout(() => {
       const nextState = { ...state, updatedAt: new Date().toISOString() };
       window.localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(nextState));
-      skipInternalUpdateSaveRef.current = true;
+      hasPendingUserChangeRef.current = false;
       setStateInternal(nextState);
       setSaveStatus("saved");
     }, 300);
@@ -60,7 +53,7 @@ export function usePracticePersistence(initialState: PracticeState) {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(PRACTICE_STORAGE_KEY);
     }
-    skipNextSaveRef.current = true;
+    hasPendingUserChangeRef.current = false;
     setStateInternal(createInitialPracticeState());
     setSaveStatus("idle");
   }, []);
