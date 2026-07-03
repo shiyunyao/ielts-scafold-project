@@ -80,9 +80,31 @@ export default function Home() {
     }
   }
 
+  function handleTopicChange(topic: string) {
+    setState((prev) => ({
+      ...prev,
+      topic,
+      analysis: null,
+      stances: [],
+      selectedStance: null,
+      arguments: [],
+      selectedArgument: null,
+      contentGroups: [],
+      selectedContentItems: [],
+      phrases: [],
+      selectedStructure: null,
+      sentenceSlots: [],
+      paragraphDraft: "",
+      polishResult: null,
+      reviewResult: null,
+    }));
+  }
+
   async function generateStances() {
     setState((prev) => ({
       ...prev,
+      analysis: null,
+      stances: [],
       selectedStance: null,
       arguments: [],
       selectedArgument: null,
@@ -152,18 +174,33 @@ export default function Home() {
           : [...prev.selectedContentItems, item],
         sentenceSlots: nextSlots,
         paragraphDraft: buildParagraph(nextSlots),
+        polishResult: null,
+        reviewResult: null,
       };
     });
   }
 
   function selectStructure(structure: ParagraphStructure) {
-    setState((prev) => ({ ...prev, selectedStructure: structure, sentenceSlots: createSlotsFromStructure(structure), paragraphDraft: "" }));
+    setState((prev) => ({
+      ...prev,
+      selectedStructure: structure,
+      sentenceSlots: createSlotsFromStructure(structure),
+      paragraphDraft: "",
+      polishResult: null,
+      reviewResult: null,
+    }));
   }
 
   function updateSlot(slotId: string, value: string) {
     setState((prev) => {
       const nextSlots = prev.sentenceSlots.map((slot) => (slot.id === slotId ? { ...slot, value } : slot));
-      return { ...prev, sentenceSlots: nextSlots, paragraphDraft: buildParagraph(nextSlots) };
+      return {
+        ...prev,
+        sentenceSlots: nextSlots,
+        paragraphDraft: buildParagraph(nextSlots),
+        polishResult: null,
+        reviewResult: null,
+      };
     });
   }
 
@@ -198,7 +235,7 @@ export default function Home() {
           ))}
         </nav>
         <section className="workArea">
-          <TopicInputPanel topic={state.topic} loading={loading === "analyze"} onTopicChange={(topic) => setState((prev) => ({ ...prev, topic }))} onGenerate={generateStances} />
+          <TopicInputPanel topic={state.topic} loading={loading === "analyze"} onTopicChange={handleTopicChange} onGenerate={generateStances} />
           {state.stances.length > 0 && <StanceCards stances={state.stances} selectedId={state.selectedStance?.id} loading={loading === "arguments"} onSelect={selectStance} />}
           {state.arguments.length > 0 && <ArgumentCards argumentsList={state.arguments} selectedId={state.selectedArgument?.id} loading={loading === "content"} onSelect={selectArgument} />}
           {state.contentGroups.length > 0 && <ContentExpansionPanel groups={state.contentGroups} selectedIds={state.selectedContentItems.map((item) => item.id)} onPickExpression={pickExpression} />}
