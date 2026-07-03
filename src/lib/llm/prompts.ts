@@ -5,7 +5,7 @@ const SYSTEM_BASE = `You are an IELTS Writing Task 2 expression scaffold generat
 export function analyzePrompt(topic: string) {
   return {
     system: SYSTEM_BASE,
-    user: `Analyze this IELTS Writing Task 2 question and generate 3 stance cards. Return JSON with keys analysis and stances. Question: ${topic}`,
+    user: `Analyze this IELTS Writing Task 2 question and generate 3 stance cards. Return JSON only with keys analysis and stances. Each stance must include id, titleZh, summaryEn, explanationZh, recommended, riskZh. Question: ${topic}`,
   };
 }
 

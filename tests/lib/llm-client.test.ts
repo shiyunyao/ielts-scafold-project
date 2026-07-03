@@ -24,4 +24,15 @@ describe("LLM client helpers", () => {
       expect((error as AppError).code).toBe("LLM_CONFIG_MISSING");
     }
   });
+
+  it("trims multiple trailing slashes from the LLM base url", () => {
+    process.env = {
+      ...originalEnv,
+      LLM_BASE_URL: "https://provider.example///",
+      LLM_API_KEY: "key",
+      LLM_MODEL: "deepseek-flash-v4",
+    };
+
+    expect(getLLMConfig().baseUrl).toBe("https://provider.example");
+  });
 });

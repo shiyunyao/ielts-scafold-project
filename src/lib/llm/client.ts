@@ -37,7 +37,7 @@ export function getLLMConfig(): LLMConfig {
 
   return {
     provider,
-    baseUrl: baseUrl.replace(/\/$/, ""),
+    baseUrl: baseUrl.replace(/\/+$/, ""),
     apiKey,
     model,
     timeoutMs: Number.isFinite(timeoutMs) ? timeoutMs : 60000,
