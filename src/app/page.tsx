@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArgumentCards } from "@/components/ArgumentCards";
 import { ContentExpansionPanel } from "@/components/ContentExpansionPanel";
 import { ParagraphPreview } from "@/components/ParagraphPreview";
@@ -64,10 +64,18 @@ export default function Home() {
   const { state, setState, clearPractice, saveStatus } = usePracticePersistence(createInitialPracticeState());
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const activeRequestCount = useRef(0);
+  const analyzeRequestSequence = useRef(0);
+  const argumentsRequestSequence = useRef(0);
+  const contentRequestSequence = useRef(0);
+  const phraseRequestSequence = useRef(0);
+  const polishRequestSequence = useRef(0);
+  const reviewRequestSequence = useRef(0);
 
   const paragraph = useMemo(() => buildParagraph(state.sentenceSlots), [state.sentenceSlots]);
 
   async function run<T>(label: string, action: () => Promise<T>): Promise<T | null> {
+    activeRequestCount.current += 1;
     setLoading(label);
     setError(null);
     try {
@@ -76,7 +84,8 @@ export default function Home() {
       setError(err instanceof Error ? err.message : "操作失败，请重试。");
       return null;
     } finally {
-      setLoading(null);
+      activeRequestCount.current -= 1;
+      if (activeRequestCount.current === 0) setLoading(null);
     }
   }
 
@@ -118,8 +127,10 @@ export default function Home() {
       polishResult: null,
       reviewResult: null,
     }));
+    const requestId = analyzeRequestSequence.current + 1;
+    analyzeRequestSequence.current = requestId;
     const data = await run("analyze", () => postApi<AnalyzeResponse>("/api/ielts/analyze", { topic: requestedTopic }));
-    if (!data) return;
+    if (!data || analyzeRequestSequence.current !== requestId) return;
     setState((prev) => (prev.topic === requestedTopic ? { ...prev, analysis: data.analysis, stances: data.stances } : prev));
   }
 
@@ -140,8 +151,10 @@ export default function Home() {
       polishResult: null,
       reviewResult: null,
     }));
+    const requestId = argumentsRequestSequence.current + 1;
+    argumentsRequestSequence.current = requestId;
     const data = await run("arguments", () => postApi<ArgumentsResponse>("/api/ielts/arguments", { topic: requestedTopic, stance }));
-    if (!data) return;
+    if (!data || argumentsRequestSequence.current !== requestId) return;
     setState((prev) => (
       prev.topic === requestedTopic && prev.selectedStance?.id === requestedStanceId
         ? { ...prev, arguments: data.arguments }
@@ -167,8 +180,10 @@ export default function Home() {
       polishResult: null,
       reviewResult: null,
     }));
+    const requestId = contentRequestSequence.current + 1;
+    contentRequestSequence.current = requestId;
     const data = await run("content", () => postApi<ContentResponse>("/api/ielts/content", { topic: requestedTopic, stance: requestedStance, argument }));
-    if (!data) return;
+    if (!data || contentRequestSequence.current !== requestId) return;
     setState((prev) => (
       prev.topic === requestedTopic &&
       prev.selectedStance?.id === requestedStanceId &&
@@ -223,22 +238,71 @@ export default function Home() {
 
   async function generatePhrases(slot: SentenceSlot) {
     if (!state.selectedArgument) return;
-    const data = await run("phrases", () => postApi<PhrasesResponse>("/api/ielts/phrases", { topic: state.topic, argument: state.selectedArgument, slotLabelZh: slot.labelZh }));
-    if (!data) return;
-    setState((prev) => ({ ...prev, phrases: data.phrases }));
+    const requestedTopic = state.topic;
+    const requestedStanceId = state.selectedStance?.id;
+    const requestedArgument = state.selectedArgument;
+    const requestedArgumentId = requestedArgument.id;
+    const requestedStructureId = state.selectedStructure?.id;
+    const requestedSlotId = slot.id;
+    const requestedSlotLabelZh = slot.labelZh;
+    const requestedSlotValue = slot.value;
+    const requestedParagraph = paragraph;
+    const requestId = phraseRequestSequence.current + 1;
+    phraseRequestSequence.current = requestId;
+    const data = await run("phrases", () => postApi<PhrasesResponse>("/api/ielts/phrases", { topic: requestedTopic, argument: requestedArgument, slotLabelZh: requestedSlotLabelZh }));
+    if (!data || phraseRequestSequence.current !== requestId) return;
+    setState((prev) => {
+      const currentSlot = prev.sentenceSlots.find((existing) => existing.id === requestedSlotId);
+      return prev.topic === requestedTopic &&
+        prev.selectedStance?.id === requestedStanceId &&
+        prev.selectedArgument?.id === requestedArgumentId &&
+        prev.selectedStructure?.id === requestedStructureId &&
+        currentSlot?.labelZh === requestedSlotLabelZh &&
+        currentSlot.value === requestedSlotValue &&
+        buildParagraph(prev.sentenceSlots) === requestedParagraph
+        ? { ...prev, phrases: data.phrases }
+        : prev;
+    });
   }
 
   async function polish() {
-    const data = await run("polish", () => postApi<PolishResult>("/api/ielts/polish", { paragraph, target: "more natural and academic" }));
-    if (!data) return;
-    setState((prev) => ({ ...prev, polishResult: data }));
+    const requestedTopic = state.topic;
+    const requestedStanceId = state.selectedStance?.id;
+    const requestedArgumentId = state.selectedArgument?.id;
+    const requestedStructureId = state.selectedStructure?.id;
+    const requestedParagraph = paragraph;
+    const requestId = polishRequestSequence.current + 1;
+    polishRequestSequence.current = requestId;
+    const data = await run("polish", () => postApi<PolishResult>("/api/ielts/polish", { paragraph: requestedParagraph, target: "more natural and academic" }));
+    if (!data || polishRequestSequence.current !== requestId) return;
+    setState((prev) => (
+      prev.topic === requestedTopic &&
+      prev.selectedStance?.id === requestedStanceId &&
+      prev.selectedArgument?.id === requestedArgumentId &&
+      prev.selectedStructure?.id === requestedStructureId &&
+      buildParagraph(prev.sentenceSlots) === requestedParagraph
+        ? { ...prev, polishResult: data }
+        : prev
+    ));
   }
 
   async function review() {
     if (!state.selectedStructure) return;
-    const data = await run("review", () => postApi<ReviewResult>("/api/ielts/review", { topic: state.topic, paragraph, structure: state.selectedStructure }));
-    if (!data) return;
-    setState((prev) => ({ ...prev, reviewResult: data }));
+    const requestedTopic = state.topic;
+    const requestedParagraph = paragraph;
+    const requestedStructure = state.selectedStructure;
+    const requestedStructureId = requestedStructure.id;
+    const requestId = reviewRequestSequence.current + 1;
+    reviewRequestSequence.current = requestId;
+    const data = await run("review", () => postApi<ReviewResult>("/api/ielts/review", { topic: requestedTopic, paragraph: requestedParagraph, structure: requestedStructure }));
+    if (!data || reviewRequestSequence.current !== requestId) return;
+    setState((prev) => (
+      prev.topic === requestedTopic &&
+      buildParagraph(prev.sentenceSlots) === requestedParagraph &&
+      prev.selectedStructure?.id === requestedStructureId
+        ? { ...prev, reviewResult: data }
+        : prev
+    ));
   }
 
   return (
